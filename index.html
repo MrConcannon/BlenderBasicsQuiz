@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blender Year 9: 3D Animation & Modelling</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* Custom styles for the terminal theme */
+        :root {
+            --terminal-bg: #1e1e1e;
+            --terminal-text: #00ff00;
+            --terminal-accent: #00cc00;
+            --terminal-error: #ff5555;
+            --terminal-info: #55aaff;
+        }
+
+        body {
+            font-family: 'Consolas', 'Courier New', monospace;
+            background-color: #0d0d0d;
+            color: var(--terminal-text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+
+        .terminal-container {
+            width: 100%;
+            max-width: 900px;
+            background-color: var(--terminal-bg);
+            box-shadow: 0 0 20px var(--terminal-accent);
+            border: 2px solid var(--terminal-accent);
+        }
+
+        .terminal-header {
+            background-color: #000;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            border-bottom: 2px solid var(--terminal-accent);
+        }
+
+        .code-input {
+            background-color: #2c2c2c;
+            color: var(--terminal-text);
+            border: 1px solid var(--terminal-accent);
+            transition: all 0.2s;
+        }
+
+        .code-input:focus {
+            outline: none;
+            box-shadow: 0 0 5px var(--terminal-accent);
+        }
+
+        .draggable-item {
+            cursor: grab;
+            border: 1px solid var(--terminal-accent);
+            background-color: #333;
+            color: var(--terminal-text);
+            transition: all 0.2s;
+        }
+
+        .draggable-item:active {
+            cursor: grabbing;
+            box-shadow: 0 0 10px var(--terminal-text);
+        }
+
+        .drop-target {
+            min-height: 48px;
+            border: 2px dashed var(--terminal-accent);
+            background-color: #222;
+        }
+
+        .correct {
+            border-color: #00cc00 !important;
+            box-shadow: 0 0 10px #00cc00;
+        }
+        .incorrect {
+            border-color: var(--terminal-error) !important;
+            box-shadow: 0 0 10px var(--terminal-error);
+        }
+
+        /* Utility for glowing text/borders */
+        .glow-text {
+            text-shadow: 0 0 5px var(--terminal-text);
+        }
+        .glow-border {
+            box-shadow: 0 0 8px var(--terminal-accent);
+        }
+        
+    </style>
+</head>
+<body>
+
+<div id="game-container" class="terminal-container rounded-lg overflow-hidden">
+    <div class="terminal-header flex justify-between items-center text-sm">
+        <span class="font-bold">[[ SYSTEM_ACCESS: Y9 3D MODELLING ]]</span>
+        <span id="score-display" class="glow-text text-lg">SCORE: 0</span>
+    </div>
+
+    <div class="p-6 space-y-6">
+        <!-- Progress Bar & Indicator -->
+        <div class="flex items-center text-xs">
+            <div id="progress-bar-container" class="flex-grow h-2 bg-gray-700 rounded-full mr-4">
+                <div id="progress-bar" class="h-2 bg-green-500 rounded-full transition-all duration-500"></div>
+            </div>
+            <span id="progress-text" class="text-green-400">Loading Module...</span>
+        </div>
+
+        <!-- Lesson Introduction/Recap Area -->
+        <div id="recap-section" class="bg-gray-800 p-4 rounded-lg border-l-4 border-yellow-500 hidden">
+            <h2 id="recap-title" class="text-xl font-bold text-yellow-300 mb-2"></h2>
+            <p id="recap-content" class="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed"></p>
+            <button id="start-level-btn" onclick="startLevel()" class="mt-4 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-500 transition-colors">
+                Start Lesson <i class="fas fa-play ml-2"></i>
+            </button>
+        </div>
+
+        <!-- Question Area -->
+        <div id="question-area" class="space-y-4 hidden">
+            <div class="flex justify-between items-start border-b border-gray-700 pb-2">
+                <h3 id="question-title" class="text-xl font-bold text-green-400"></h3>
+                <span id="attainment-tag" class="text-xs font-semibold px-2 py-1 rounded-full border border-gray-600"></span>
+            </div>
+            
+            <pre id="question-code-snippet" class="bg-black p-4 rounded-lg overflow-x-auto text-sm text-yellow-300"></pre>
+            
+            <div id="task-renderer" class="bg-gray-900 p-4 rounded-lg min-h-[150px]">
+                <!-- Task-specific content renders here (MCQ, Code Input, Drag/Drop) -->
+            </div>
+
+            <button id="submit-btn" onclick="handleSubmit()" class="w-full px-6 py-3 bg-cyan-700 text-white rounded-md hover:bg-cyan-600 transition-colors font-bold glow-border">
+                [SUBMIT SOLUTION]
+            </button>
+        </div>
+        
+        <!-- Game Over Message -->
+        <div id="game-over-area" class="text-center p-8 hidden">
+            <h2 class="text-4xl font-extrabold text-green-400 glow-text mb-4">ASSESSMENT COMPLETE</h2>
+            <p class="text-xl mb-6">Final Score: <span id="final-score" class="font-bold text-yellow-300"></span></p>
+            <p class="text-gray-400">You have completed the Year 9 Unit on 3D Modelling.</p>
+            <p class="text-gray-500 text-sm mt-4">System shutting down...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Modal for Feedback/Error Messages -->
+<div id="feedback-modal" class="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center hidden">
+    <div class="bg-gray-800 p-6 rounded-lg max-w-md w-full border-2" id="modal-content-card">
+        <h3 id="modal-title" class="text-2xl font-bold mb-3"></h3>
+        <p id="modal-message" class="mb-4 text-sm whitespace-pre-wrap"></p>
+        <p id="modal-mini-lesson" class="text-xs italic p-3 bg-gray-900 rounded-md mb-4 text-green-300 border-l-4 border-green-500 hidden"></p>
+        <button id="modal-close-btn" onclick="closeModal()" class="w-full px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-500 transition-colors font-semibold">
+            <span id="modal-btn-text">Proceed</span> <i class="fas fa-arrow-right ml-2"></i>
+        </button>
+    </div>
+</div>
+
+<script>
+    // --------------------------------------------------------------------------------
+    // 1. DYNAMIC CONTENT & ATTAINMENT FOCUS (Teach Computing Y9 Curriculum)
+    // --------------------------------------------------------------------------------
+    const LESSON_DATA = [
+        // --- LESSON 1: Move, Rotate, Scale, Colour ---
+        {
+            level: 1,
+            title: "Lesson 1: Transforms & Colour",
+            recap: `OBJECTIVES:
+1. Add, Delete, and Move objects.
+2. Scale and Rotate objects.
+3. Use Materials to add colour.
+
+Key Shortcuts:
+- G: Grab (Move)
+- R: Rotate
+- S: Scale
+- Shift + A: Add Object
+- X: Delete`,
+            questions: [
+                {
+                    id: "L1Q1",
+                    attainment: "Low",
+                    mpa: 100,
+                    type: "CODE_INPUT",
+                    prompt: "Enter the single key used to **Move** (Grab) an object.",
+                    code: "// I want to reposition the Snowman's head...",
+                    answer: "G",
+                    feedback_incorrect: "Think 'G' for Grab.",
+                    mini_lesson: "Mini-Lesson: G moves the object. You can press X, Y, or Z afterwards to lock the direction."
+                },
+                {
+                    id: "L1Q2",
+                    attainment: "Medium",
+                    mpa: 150,
+                    type: "MCQ",
+                    prompt: "Which key is used to **Rotate** an object?",
+                    code: "// Turning the carrot nose to face forward...",
+                    options: [
+                        { text: "T", isCorrect: false },
+                        { text: "R", isCorrect: true },
+                        { text: "S", isCorrect: false },
+                        { text: "O", isCorrect: false }
+                    ],
+                    feedback_incorrect: "The key corresponds to the first letter of the action: **R**otate.",
+                    mini_lesson: "Mini-Lesson: Press 'R' to rotate. Like moving, you can lock rotation to an axis (e.g., R then Z)."
+                },
+                {
+                    id: "L1Q3",
+                    attainment: "Medium",
+                    mpa: 150,
+                    type: "CODE_INPUT",
+                    prompt: "Enter the key used to **Scale** (resize) an object.",
+                    code: "// Making the base of the snowman larger...",
+                    answer: "S",
+                    feedback_incorrect: "Think **S** for Size or Scale.",
+                    mini_lesson: "Mini-Lesson: Press 'S' to scale up or down."
+                },
+                {
+                    id: "L1Q4",
+                    attainment: "High",
+                    mpa: 200,
+                    type: "DRAG_DROP_ORDER",
+                    prompt: "Order the steps to add a **Red Colour** to a selected cube.",
+                    code: "// Applying a material...",
+                    answer_order: ["dd1_tab", "dd1_new", "dd1_color"],
+                    items: [
+                        { id: "dd1_tab", text: "Go to Material Properties Tab (Red Sphere Icon)" },
+                        { id: "dd1_new", text: "Click 'New' to create a material" },
+                        { id: "dd1_color", text: "Click 'Base Color' and choose Red" }
+                    ],
+                    feedback_incorrect: "First find the Material tab, create a New material slot, then pick the Base Color.",
+                    mini_lesson: "Mini-Lesson: Objects need a 'Material' to have colour."
+                }
+            ]
+        },
+        
+        // --- LESSON 2: Animation, Names, Parenting ---
+        {
+            level: 2,
+            title: "Lesson 2: Animation & Parenting",
+            recap: `OBJECTIVES:
+1. Add, move, and delete Keyframes (Animation).
+2. Play the animation using the Timeline.
+3. Rename objects for organization.
+4. Use Parenting to join objects.
+
+Key Concepts:
+- Keyframes store an object's position/rotation/scale at a specific time.
+- Parenting makes a 'Child' object follow a 'Parent' object automatically.`,
+            questions: [
+                {
+                    id: "L2Q1",
+                    attainment: "Low",
+                    mpa: 100,
+                    type: "CODE_INPUT",
+                    prompt: "What single key is used to **Insert a Keyframe**?",
+                    code: "// Recording the position at frame 1...",
+                    answer: "I",
+                    feedback_incorrect: "Think 'I' for Insert Keyframe.",
+                    mini_lesson: "Mini-Lesson: Hover over the 3D viewport and press 'I' to store location/rotation/scale."
+                },
+                {
+                    id: "L2Q2",
+                    attainment: "Medium",
+                    mpa: 150,
+                    type: "MCQ",
+                    prompt: "Why do we use **Parenting** (Ctrl + P) on a Snowman model?",
+                    code: "// Connecting the head, nose, and eyes...",
+                    options: [
+                        { text: "To make them all the same colour.", isCorrect: false },
+                        { text: "To merge them into one single shape permanently.", isCorrect: false },
+                        { text: "So moving the body (Parent) moves the head (Child) automatically.", isCorrect: true },
+                        { text: "To make the file size smaller.", isCorrect: false }
+                    ],
+                    feedback_incorrect: "Parenting allows objects to stay separate but move together.",
+                    mini_lesson: "Mini-Lesson: Parenting creates a hierarchy. The Child follows the Parent."
+                },
+                {
+                    id: "L2Q3",
+                    attainment: "High",
+                    mpa: 200,
+                    type: "DRAG_DROP_ORDER",
+                    prompt: "Order the steps to **Parent** a hat to a head.",
+                    code: "// Setting up the hierarchy...",
+                    answer_order: ["dd2_child", "dd2_parent", "dd2_ctrlp"],
+                    items: [
+                        { id: "dd2_child", text: "Select the Child (Hat) FIRST" },
+                        { id: "dd2_parent", text: "Shift-Select the Parent (Head) SECOND" },
+                        { id: "dd2_ctrlp", text: "Press Ctrl + P -> Set Parent to Object" }
+                    ],
+                    feedback_incorrect: "Selection order matters: Child first, then Parent.",
+                    mini_lesson: "Mini-Lesson: Always select the 'Leader' (Parent) last (it highlights lighter orange)."
+                }
+            ]
+        },
+
+        // --- LESSON 3: Complex Models (Edit Mode) ---
+        {
+            level: 3,
+            title: "Lesson 3: Complex Models",
+            recap: `OBJECTIVES:
+1. Use Edit Mode to modify the shape of primitives.
+2. Use Extrude to pull faces out.
+3. Use Loop Cut to add more detail.
+
+Key Concepts:
+- Edit Mode allows you to move individual Vertices, Edges, and Faces.
+- Extrude creates new geometry from a selection.`,
+            questions: [
+                {
+                    id: "L3Q1",
+                    attainment: "Low",
+                    mpa: 100,
+                    type: "MCQ",
+                    prompt: "Which key toggles between **Object Mode** and **Edit Mode**?",
+                    code: "// Preparing to model the shape details...",
+                    options: [
+                        { text: "Spacebar", isCorrect: false },
+                        { text: "Tab", isCorrect: true },
+                        { text: "Enter", isCorrect: false },
+                        { text: "Esc", isCorrect: false }
+                    ],
+                    feedback_incorrect: "The 'Tab' key is the standard toggle for Edit Mode.",
+                    mini_lesson: "Mini-Lesson: Object Mode moves the whole thing. Edit Mode moves the dots (vertices)."
+                },
+                {
+                    id: "L3Q2",
+                    attainment: "Medium",
+                    mpa: 150,
+                    type: "CODE_INPUT",
+                    prompt: "In Edit Mode, which key is used to **Extrude** (pull out) a selected face?",
+                    code: "// Creating the legs of a chair from a cube...",
+                    answer: "E",
+                    feedback_incorrect: "Think 'E' for Extrude.",
+                    mini_lesson: "Mini-Lesson: Select a face, press 'E', and drag your mouse to create new geometry."
+                },
+                {
+                    id: "L3Q3",
+                    attainment: "High",
+                    mpa: 200,
+                    type: "CODE_INPUT",
+                    prompt: "Which shortcut adds a **Loop Cut** (a new ring of edges) to a model?",
+                    code: "// Adding extra edges to bend the rocket...",
+                    answer: "Ctrl + R",
+                    feedback_incorrect: "It's a combination key: Control + R.",
+                    mini_lesson: "Mini-Lesson: Ctrl + R allows you to slice the mesh to add more detail."
+                }
+            ]
+        }
+    ];
+
+    // --------------------------------------------------------------------------------
+    // 2. GLOBAL STATE
+    // --------------------------------------------------------------------------------
+    let currentLevelIndex = 0;
+    let currentQuestionIndex = -1; 
+    let totalScore = 0;
+    let currentQuestion = null;
+    let currentMPA = 0; 
+    let attempts = 0; 
+
+    // --------------------------------------------------------------------------------
+    // 3. CORE UI ELEMENTS
+    // --------------------------------------------------------------------------------
+    const els = {
+        scoreDisplay: document.getElementById('score-display'),
+        progressBar: document.getElementById('progress-bar'),
+        progressText: document.getElementById('progress-text'),
+        recapSection: document.getElementById('recap-section'),
+        recapTitle: document.getElementById('recap-title'),
+        recapContent: document.getElementById('recap-content'),
+        questionArea: document.getElementById('question-area'),
+        questionTitle: document.getElementById('question-title'),
+        attainmentTag: document.getElementById('attainment-tag'),
+        questionCodeSnippet: document.getElementById('question-code-snippet'),
+        taskRenderer: document.getElementById('task-renderer'),
+        submitBtn: document.getElementById('submit-btn'),
+        feedbackModal: document.getElementById('feedback-modal'),
+        modalTitle: document.getElementById('modal-title'),
+        modalMessage: document.getElementById('modal-message'),
+        modalCard: document.getElementById('modal-content-card'),
+        modalMiniLesson: document.getElementById('modal-mini-lesson'),
+        modalBtnText: document.getElementById('modal-btn-text'),
+        modalCloseBtn: document.getElementById('modal-close-btn'), 
+        gameOverArea: document.getElementById('game-over-area'),
+        finalScore: document.getElementById('final-score')
+    };
+
+    // --------------------------------------------------------------------------------
+    // 4. NAVIGATION & LIFE CYCLE
+    // --------------------------------------------------------------------------------
+
+    function initializeGame() {
+        currentLevelIndex = 0;
+        totalScore = 0;
+        updateScoreDisplay();
+        showRecapScreen();
+    }
+
+    function showRecapScreen() {
+        const levelData = LESSON_DATA[currentLevelIndex];
+        if (!levelData) {
+            return showGameOverScreen();
+        }
+
+        els.questionArea.classList.add('hidden');
+        els.recapSection.classList.remove('hidden');
+
+        els.recapTitle.textContent = levelData.title;
+        els.recapContent.textContent = levelData.recap.trim();
+        
+        currentQuestionIndex = -1;
+        updateProgressDisplay();
+    }
+
+    function startLevel() {
+        els.recapSection.classList.add('hidden');
+        currentQuestionIndex = 0;
+        loadQuestion(currentQuestionIndex);
+    }
+
+    function loadQuestion(index) {
+        const levelData = LESSON_DATA[currentLevelIndex];
+        if (!levelData || index >= levelData.questions.length) {
+            currentLevelIndex++;
+            return showRecapScreen();
+        }
+
+        currentQuestion = levelData.questions[index];
+        currentMPA = currentQuestion.mpa;
+        attempts = 0;
+        currentQuestionIndex = index;
+        
+        // UI updates
+        els.questionArea.classList.remove('hidden');
+        els.questionTitle.textContent = `Q${index + 1}. ${currentQuestion.prompt}`;
+        els.attainmentTag.textContent = currentQuestion.attainment.toUpperCase();
+        els.attainmentTag.className = 'text-xs font-semibold px-2 py-1 rounded-full border border-gray-600';
+        
+        if (currentQuestion.attainment === 'Low') {
+            els.attainmentTag.classList.add('text-green-300', 'border-green-700');
+        } else if (currentQuestion.attainment === 'Medium') {
+            els.attainmentTag.classList.add('text-yellow-300', 'border-yellow-700');
+        } else if (currentQuestion.attainment === 'High') {
+            els.attainmentTag.classList.add('text-red-300', 'border-red-700');
+        }
+
+        els.questionCodeSnippet.textContent = currentQuestion.code.trim();
+        els.submitBtn.disabled = false;
+        els.submitBtn.textContent = '[SUBMIT SOLUTION]';
+
+        renderTask(currentQuestion);
+        updateProgressDisplay();
+    }
+
+    function showGameOverScreen() {
+        els.questionArea.classList.add('hidden');
+        els.recapSection.classList.add('hidden');
+        els.gameOverArea.classList.remove('hidden');
+        els.finalScore.textContent = totalScore;
+    }
+
+    function updateScoreDisplay() {
+        els.scoreDisplay.textContent = `SCORE: ${totalScore}`;
+    }
+
+    function updateProgressDisplay() {
+        const levelData = LESSON_DATA[currentLevelIndex];
+        if (!levelData) return;
+
+        const totalQs = levelData.questions.length;
+        const completedQs = currentQuestionIndex > -1 ? currentQuestionIndex : 0;
+        
+        els.progressText.textContent = `${levelData.title}: ${completedQs}/${totalQs} Completed`;
+        
+        const progressPercentage = (completedQs / totalQs) * 100;
+        els.progressBar.style.width = `${progressPercentage}%`;
+    }
+
+    function applyPenalty() {
+        const penaltyAmount = currentQuestion.mpa * 0.25; 
+        const oldMPA = currentMPA;
+        currentMPA -= penaltyAmount;
+        currentMPA = Math.max(0, currentMPA); 
+
+        const msg = `
+        [[ ALERT: INCORRECT ATTEMPT ]]
+        Penalty Applied: ${Math.round(penaltyAmount)} pts deducted from Max Potential Award.
+        MPA reduced from ${oldMPA} to ${currentMPA}.
+        `;
+        showModal("Execution Error", msg, 'error');
+    }
+
+    function awardAndProceed(isCorrect) {
+        const scoreAwarded = isCorrect ? Math.round(currentMPA) : 0;
+        totalScore += scoreAwarded;
+        updateScoreDisplay();
+
+        let title, message, type, miniLesson = '';
+
+        if (isCorrect) {
+            title = "[[ SUCCESS: ANSWER ACCEPTED ]]";
+            type = 'success';
+            message = `
+            Solution validated.
+            Score Awarded: +${scoreAwarded} points.
+            `;
+            if (currentQuestion.type === 'CODE_INPUT') {
+                message += `\nCorrect Shortcut:\n${currentQuestion.answer}`;
+            }
+            if (currentQuestion.type === 'DRAG_DROP_ORDER') {
+                const solutionText = currentQuestion.answer_order.map(id => {
+                    return currentQuestion.items.find(item => item.id === id).text;
+                }).join(' -> ');
+                message += `\nCorrect Sequence:\n${solutionText}`;
+            }
+
+        } else {
+            title = "[[ FAILED: NO POINTS AWARDED ]]";
+            type = 'error';
+            message = `
+            The attempt was incorrect.
+            Score Awarded: 0 points.
+            `;
+            message += `\nReason: ${currentQuestion.feedback_incorrect}`;
+            miniLesson = currentQuestion.mini_lesson;
+        }
+
+        showModal(title, message, type, miniLesson);
+
+        document.getElementById('modal-close-btn').onclick = () => {
+            closeModal();
+            loadQuestion(currentQuestionIndex + 1);
+        };
+    }
+
+    // --------------------------------------------------------------------------------
+    // 6. TASK RENDERING & VALIDATION
+    // --------------------------------------------------------------------------------
+
+    function renderTask(q) {
+        els.taskRenderer.innerHTML = '';
+        const id = q.id;
+
+        if (q.type === "MCQ") {
+            q.options.forEach((option, i) => {
+                const button = document.createElement('button');
+                button.className = `mcq-option w-full text-left p-3 my-2 rounded-md hover:bg-gray-700 transition-colors border border-gray-600`;
+                button.setAttribute('data-index', i);
+                button.textContent = option.text;
+                button.onclick = () => {
+                    document.querySelectorAll('.mcq-option').forEach(btn => btn.classList.remove('bg-gray-600', 'border-cyan-500'));
+                    button.classList.add('bg-gray-600', 'border-cyan-500');
+                };
+                els.taskRenderer.appendChild(button);
+            });
+        }
+        else if (q.type === "CODE_INPUT") {
+            const textarea = document.createElement('textarea');
+            textarea.id = `${id}-input`;
+            textarea.className = 'code-input w-full h-32 p-3 text-sm rounded-md resize-none';
+            textarea.placeholder = '# Enter the key or key combination here (e.g., F3 or Shift + A)...';
+            els.taskRenderer.appendChild(textarea);
+        }
+        else if (q.type === "DRAG_DROP_ORDER") {
+            const sourceContainer = document.createElement('div');
+            sourceContainer.id = `${id}-source`;
+            sourceContainer.className = 'flex flex-wrap gap-3 p-3 bg-gray-700 rounded-md';
+            
+            const targetContainer = document.createElement('div');
+            targetContainer.id = `${id}-target`;
+            targetContainer.className = 'space-y-2 mt-4';
+
+            const shuffledItems = shuffleArray([...q.items]);
+
+            shuffledItems.forEach(item => {
+                const dragItem = document.createElement('div');
+                dragItem.id = item.id;
+                dragItem.className = 'draggable-item p-3 rounded-md shadow-lg';
+                dragItem.textContent = item.text;
+                dragItem.draggable = true;
+                dragItem.addEventListener('dragstart', handleDragStart);
+                sourceContainer.appendChild(dragItem);
+            });
+
+            for (let i = 0; i < q.items.length; i++) {
+                const target = document.createElement('div');
+                target.className = 'drop-target p-2 rounded-md border-2 border-dashed border-gray-600 flex items-center';
+                target.setAttribute('data-order', i);
+                target.innerHTML = `<span class="mr-3 font-bold text-gray-500">${i + 1}.</span>`;
+                target.addEventListener('dragover', handleDragOver);
+                target.addEventListener('drop', handleDrop);
+                targetContainer.appendChild(target);
+            }
+
+            els.taskRenderer.appendChild(sourceContainer);
+            els.taskRenderer.appendChild(targetContainer);
+        }
+    }
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function handleSubmit() {
+        if (attempts > 0) return; 
+
+        const input = getTaskInput(currentQuestion);
+
+        if (input.isEmpty) {
+            return showModal("Input Required", "[[ WARNING: NO INPUT PROVIDED ]]\nPlease enter your answer or make a selection before submitting.", 'info');
+        }
+
+        attempts++;
+        
+        let isCorrect = false;
+        try {
+            isCorrect = validateAnswer(currentQuestion, input.value);
+        } catch (e) {
+            console.error("Validation Error:", e);
+            isCorrect = false;
+        }
+
+        if (isCorrect) {
+            awardAndProceed(true);
+        } else {
+            applyPenalty();
+            awardAndProceed(false);
+        }
+    }
+
+    function getTaskInput(q) {
+        const id = q.id;
+        
+        if (q.type === "MCQ") {
+            const selectedBtn = document.querySelector('.mcq-option.bg-gray-600');
+            const index = selectedBtn ? parseInt(selectedBtn.getAttribute('data-index')) : null;
+            return { isEmpty: index === null, value: index };
+        }
+        else if (q.type === "CODE_INPUT") {
+            const textarea = document.getElementById(`${id}-input`);
+            const value = textarea ? textarea.value.trim() : '';
+            return { isEmpty: value === '', value: value };
+        }
+        else if (q.type === "DRAG_DROP_ORDER") {
+            const targetContainer = document.getElementById(`${id}-target`);
+            const droppedItems = Array.from(targetContainer.children)
+                .map(target => target.querySelector('.draggable-item')?.id)
+                .filter(id => id); 
+            
+            return { isEmpty: droppedItems.length !== q.items.length, value: droppedItems };
+        }
+
+        return { isEmpty: true, value: null };
+    }
+
+    function validateAnswer(q, input) {
+        if (q.type === "MCQ") {
+            return q.options[input].isCorrect;
+        }
+        else if (q.type === "CODE_INPUT") {
+            // Normalize input: trim, lowercase, remove spaces/symbols, allowing for variations like "shift+a" or "shift a"
+            let normalizedInput = input.toLowerCase().replace(/[^a-z0-9+]/g, '');
+            let normalizedAnswer = q.answer.toLowerCase().replace(/[^a-z0-9+]/g, '');
+
+            // Special handling for multi-key shortcuts (like Shift + D)
+            if (normalizedAnswer.includes('+')) {
+                // Handle answers like "Shift D" -> "shiftd" and "Shift + D" -> "shift+d"
+                const answerParts = normalizedAnswer.split('+').sort().join('');
+                const inputParts = normalizedInput.split('+').sort().join('');
+
+                // Check if the input contains the exact, normalized answer, OR if the sorted, cleaned parts match
+                if (normalizedInput.includes(normalizedAnswer) || inputParts === answerParts.replace('+', '')) {
+                     return true;
+                }
+                
+                // Final check to handle simple single-key answers that might be phrased as 'Code Input'
+                if (normalizedInput === normalizedAnswer) return true;
+
+            }
+            
+            // For single-key answers (G, R, Z, etc.)
+            return normalizedInput === normalizedAnswer.replace(/\s/g, '');
+        }
+        else if (q.type === "DRAG_DROP_ORDER") {
+            if (!Array.isArray(input) || input.length !== q.answer_order.length) return false;
+            return input.every((id, i) => id === q.answer_order[i]);
+        }
+        
+        return false;
+    }
+
+    // --------------------------------------------------------------------------------
+    // 7. DRAG AND DROP HANDLERS
+    // --------------------------------------------------------------------------------
+    let draggedItem = null;
+
+    function handleDragStart(e) {
+        draggedItem = e.target;
+        e.dataTransfer.setData('text/plain', e.target.id);
+        setTimeout(() => e.target.classList.add('opacity-50'), 0);
+    }
+
+    function handleDragOver(e) {
+        e.preventDefault(); 
+        e.target.closest('.drop-target').classList.add('bg-gray-600');
+    }
+
+    function handleDrop(e) {
+        e.preventDefault();
+        const target = e.target.closest('.drop-target');
+        const data = e.dataTransfer.getData('text/plain');
+        const item = document.getElementById(data);
+        
+        if (target && item) {
+            const existingItem = target.querySelector('.draggable-item');
+            if (existingItem) {
+                document.getElementById(`${currentQuestion.id}-source`).appendChild(existingItem);
+                existingItem.classList.remove('opacity-50');
+            }
+            target.appendChild(item);
+            item.classList.remove('opacity-50');
+        }
+        target.classList.remove('bg-gray-600');
+    }
+
+    // --------------------------------------------------------------------------------
+    // 8. MODAL/FEEDBACK SYSTEM
+    // --------------------------------------------------------------------------------
+
+    function showModal(title, message, type = 'info', miniLesson = '') {
+        els.modalTitle.textContent = title;
+        els.modalMessage.textContent = message;
+        els.modalMiniLesson.textContent = miniLesson;
+        
+        els.modalCard.className = 'bg-gray-800 p-6 rounded-lg max-w-md w-full border-2';
+        els.modalCloseBtn.className = 'w-full px-4 py-2 text-white rounded-md transition-colors font-semibold';
+        els.modalMiniLesson.classList.add('hidden');
+        els.modalMiniLesson.classList.remove('border-red-500', 'border-green-500');
+
+        if (type === 'success') {
+            els.modalCard.classList.add('border-green-500', 'glow-border');
+            els.modalCloseBtn.classList.add('bg-green-600', 'hover:bg-green-500');
+            els.modalBtnText.textContent = 'Next Challenge'; 
+        } else if (type === 'error') {
+            els.modalCard.classList.add('border-red-500', 'glow-border');
+            els.modalCloseBtn.classList.add('bg-red-600', 'hover:bg-red-500');
+            els.modalBtnText.textContent = 'Next Challenge'; 
+            if (miniLesson) {
+                els.modalMiniLesson.classList.remove('hidden');
+                els.modalMiniLesson.classList.add('border-red-500', 'text-red-300');
+            }
+        } else { 
+            els.modalCard.classList.add('border-cyan-500');
+            els.modalCloseBtn.classList.add('bg-cyan-600', 'hover:bg-cyan-500');
+            els.modalBtnText.textContent = 'Acknowledge';
+            document.getElementById('modal-close-btn').onclick = closeModal;
+        }
+
+        els.feedbackModal.classList.remove('hidden');
+    }
+
+    function closeModal() {
+        els.feedbackModal.classList.add('hidden');
+    }
+
+    window.onload = initializeGame;
+
+</script>
+</body>
+</html>
